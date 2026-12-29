@@ -137,6 +137,16 @@
     return outputArray;
   }
 
+  function uint8ArrayEqual(a, b) {
+    if (!a || !b || a.byteLength !== b.byteLength) return false;
+    const viewA = new Uint8Array(a);
+    const viewB = new Uint8Array(b);
+    for (let i = 0; i < viewA.length; i += 1) {
+      if (viewA[i] !== viewB[i]) return false;
+    }
+    return true;
+  }
+
   function setPushStatus(text) {
     if (el.pushStatusText) el.pushStatusText.textContent = `Status Push Background: ${text}`;
   }
@@ -157,11 +167,21 @@
         return false;
       }
       const { publicKey } = await keyRes.json();
+      const expectedKey = urlBase64ToUint8Array(publicKey);
       let sub = await swRegistration.pushManager.getSubscription();
+      if (
+        sub &&
+        sub.options &&
+        sub.options.applicationServerKey &&
+        !uint8ArrayEqual(sub.options.applicationServerKey, expectedKey)
+      ) {
+        await sub.unsubscribe();
+        sub = null;
+      }
       if (!sub) {
         sub = await swRegistration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey)
+          applicationServerKey: expectedKey
         });
       }
       await fetch('./api/subscribe', {
