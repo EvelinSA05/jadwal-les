@@ -2,6 +2,7 @@ import asyncio
 import base64
 import json
 import os
+import socket
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
@@ -341,5 +342,18 @@ async def serve_static(full_path: str):
     return FileResponse(file_path)
 
 
+def wait_for_port(host: str, port: int, timeout: float = 15.0) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.bind((host, port))
+                return
+            except OSError:
+                time.sleep(0.5)
+
+
 if __name__ == "__main__":
+    wait_for_port("0.0.0.0", PORT)
     uvicorn.run(app, host="0.0.0.0", port=PORT)
