@@ -847,7 +847,12 @@
         return;
       }
       try {
-        const res = await fetch('./api/test-push', { method: 'POST' });
+        const sub = swRegistration ? await swRegistration.pushManager.getSubscription() : null;
+        const res = await fetch('./api/test-push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: sub })
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Gagal mengirim push');
         alert(`Push terkirim ke ${data.sent} perangkat!`);
