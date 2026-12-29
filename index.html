@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>JadwalLes - Pengingat Jadwal Tutor</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icon.svg" alt="JadwalLes" class="brand-icon" />
+        <div>
+          <h1>JadwalLes</h1>
+          <p class="subtitle" id="todayDateLabel">Memuat tanggal...</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="installBtn" class="btn btn-sm btn-outline hidden" type="button">Install</button>
+        <button id="notifBtn" class="btn btn-sm btn-warning" type="button">Aktifkan Notif</button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Active Alarm Banner -->
+      <section id="alarmBanner" class="alarm-banner hidden" role="alert">
+        <div class="alarm-info">
+          <span class="alarm-pulse">🔔</span>
+          <div>
+            <strong id="alarmTitle">Waktunya Les!</strong>
+            <p id="alarmDesc">Murid menunggu sesi les.</p>
+          </div>
+        </div>
+        <button id="stopAlarmBtn" class="btn btn-danger btn-sm" type="button">Matikan Alarm</button>
+      </section>
+
+      <!-- Next Class Hero Card -->
+      <section class="hero-card" id="nextClassCard">
+        <div class="hero-top">
+          <span class="badge badge-light">Les Berikutnya</span>
+          <span class="countdown" id="nextCountdown">--:--</span>
+        </div>
+        <div id="nextClassBody" class="hero-body">
+          <h2>Belum ada jadwal terdekat</h2>
+          <p>Tekan tombol + di bawah untuk menambah jadwal murid.</p>
+        </div>
+      </section>
+
+      <!-- Navigation Tabs -->
+      <nav class="tabs" aria-label="Navigasi Jadwal">
+        <button class="tab-btn active" data-tab="today" type="button">Hari Ini</button>
+        <button class="tab-btn" data-tab="all" type="button">Semua Jadwal</button>
+        <button class="tab-btn" data-tab="settings" type="button">Pengaturan</button>
+      </nav>
+
+      <!-- Tab: Hari Ini -->
+      <section id="tab-today" class="tab-panel active">
+        <div class="section-header">
+          <h2>Jadwal Hari Ini</h2>
+          <span class="count-pill" id="todayCount">0 sesi</span>
+        </div>
+        <div id="todayList" class="schedule-list"></div>
+      </section>
+
+      <!-- Tab: Semua Jadwal -->
+      <section id="tab-all" class="tab-panel">
+        <div class="filter-bar">
+          <input type="search" id="searchInput" class="input" placeholder="Cari nama murid atau mapel..." />
+          <select id="dayFilter" class="input select-day">
+            <option value="all">Semua Hari</option>
+            <option value="1">Senin</option>
+            <option value="2">Selasa</option>
+            <option value="3">Rabu</option>
+            <option value="4">Kamis</option>
+            <option value="5">Jumat</option>
+            <option value="6">Sabtu</option>
+            <option value="0">Minggu</option>
+            <option value="once">Sekali Saja</option>
+          </select>
+        </div>
+        <div id="allList" class="schedule-list"></div>
+      </section>
+
+      <!-- Tab: Pengaturan -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card settings-card">
+          <h3>Pengingat & Alarm</h3>
+          <div class="form-group">
+            <label for="leadTimeSelect">Ingatkan Sebelum Les</label>
+            <select id="leadTimeSelect" class="input">
+              <option value="0">Tepat waktu (0 menit)</option>
+              <option value="5">5 menit sebelumnya</option>
+              <option value="10">10 menit sebelumnya</option>
+              <option value="15">15 menit sebelumnya</option>
+              <option value="30">30 menit sebelumnya</option>
+            </select>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <strong>Bunyikan Alarm di Web</strong>
+              <p class="hint">Memutar nada dering & getar saat notifikasi muncul.</p>
+            </div>
+            <input type="checkbox" id="soundToggle" class="toggle-checkbox" checked />
+          </div>
+
+          <div class="settings-actions btn-row">
+            <button id="testNotifBtn" class="btn btn-outline" type="button">Tes Notifikasi & Alarm</button>
+            <button id="testPushBtn" class="btn btn-primary" type="button">Tes Push Server</button>
+          </div>
+          <p class="hint" id="pushStatusText">Status Push Background: Memeriksa...</p>
+        </div>
+
+        <div class="card settings-card">
+          <h3>Sinkron ke Kalender HP (.ics)</h3>
+          <p class="hint">
+            Agar HP tetap berbunyi meski browser ditutup, ekspor jadwal ke Google Calendar atau Apple Calendar.
+          </p>
+          <button id="exportAllIcsBtn" class="btn btn-primary btn-block" type="button">
+            Download Semua Jadwal (.ics)
+          </button>
+        </div>
+
+        <div class="card settings-card">
+          <h3>Backup & Restore Data</h3>
+          <p class="hint">Simpan cadangan daftar murid & jadwal Anda atau pindahkan ke HP lain.</p>
+          <div class="btn-row">
+            <button id="exportJsonBtn" class="btn btn-outline" type="button">Export JSON</button>
+            <label class="btn btn-outline file-label">
+              Import JSON
+              <input type="file" id="importJsonInput" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Action Button -->
+    <button id="addBtn" class="fab" type="button" aria-label="Tambah Jadwal Murid">+</button>
+  </div>
+
+  <!-- Modal Form Tambah/Edit Jadwal -->
+  <div id="scheduleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">Tambah Jadwal Les</h2>
+        <button id="closeModalBtn" class="icon-btn" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="scheduleForm">
+        <input type="hidden" id="editId" />
+
+        <div class="form-group">
+          <label for="studentName">Nama Murid *</label>
+          <input type="text" id="studentName" class="input" placeholder="Contoh: Budi Santoso" required />
+        </div>
+
+        <div class="form-group">
+          <label for="subject">Mata Pelajaran *</label>
+          <input type="text" id="subject" class="input" placeholder="Contoh: Matematika SMA" required />
+        </div>
+
+        <div class="form-group">
+          <label for="scheduleType">Tipe Jadwal</label>
+          <select id="scheduleType" class="input">
+            <option value="weekly">Rutin Mingguan</option>
+            <option value="once">Sekali Saja (Tanggal Tertentu)</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="weeklyDayGroup">
+          <label for="dayOfWeek">Hari Les</label>
+          <select id="dayOfWeek" class="input">
+            <option value="1">Senin</option>
+            <option value="2">Selasa</option>
+            <option value="3">Rabu</option>
+            <option value="4">Kamis</option>
+            <option value="5">Jumat</option>
+            <option value="6">Sabtu</option>
+            <option value="0">Minggu</option>
+          </select>
+        </div>
+
+        <div class="form-group hidden" id="onceDateGroup">
+          <label for="specificDate">Tanggal Les</label>
+          <input type="date" id="specificDate" class="input" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="startTime">Jam Mulai *</label>
+            <input type="time" id="startTime" class="input" required />
+          </div>
+          <div class="form-group">
+            <label for="duration">Durasi (menit)</label>
+            <input type="number" id="duration" class="input" min="15" max="300" step="15" value="60" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="location">Lokasi / Link Meeting</label>
+          <input type="text" id="location" class="input" placeholder="Contoh: Rumah murid / Link Zoom" />
+        </div>
+
+        <div class="form-group">
+          <label for="notes">Catatan Tambahan</label>
+          <textarea id="notes" class="input" rows="2" placeholder="Materi yang akan dibahas..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="cancelModalBtn" class="btn btn-outline">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Jadwal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
