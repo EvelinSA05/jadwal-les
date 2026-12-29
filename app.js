@@ -786,6 +786,7 @@
         .register('./sw.js')
         .then((reg) => {
           swRegistration = reg;
+          reg.update().catch(() => {});
           ensurePushSubscription();
         })
         .catch(() => {
