@@ -1,0 +1,13 @@
+{
+  "name": "jadwalles-tutor-reminder",
+  "version": "1.0.0",
+  "description": "Web pengingat jadwal les tutor dengan Node.js dan Web Push Notification",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "web-push": "^3.6.7"
+  }
+}
