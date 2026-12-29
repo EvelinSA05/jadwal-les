@@ -15,6 +15,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pywebpush import WebPushException, webpush
 
+try:
+    import spaces
+
+    @spaces.GPU
+    def _zero_gpu_noop():
+        return None
+except Exception:
+    pass
+
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 STORE_PATH = DATA_DIR / "store.json"
