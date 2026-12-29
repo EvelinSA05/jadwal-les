@@ -14,15 +14,12 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pywebpush import WebPushException, webpush
+import gradio as gr
+import spaces
 
-try:
-    import spaces
-
-    @spaces.GPU
-    def _zero_gpu_noop():
-        return None
-except Exception:
-    pass
+@spaces.GPU
+def _zero_gpu_noop():
+    return "OK"
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -230,6 +227,14 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+with gr.Blocks() as _hf_demo:
+    gr.Markdown("JadwalLes API & Web Push")
+    _btn = gr.Button("Status")
+    _out = gr.Textbox()
+    _btn.click(_zero_gpu_noop, outputs=_out)
+
+app = gr.mount_gradio_app(app, _hf_demo, path="/gradio")
 
 
 @app.get("/api/health")
