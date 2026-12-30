@@ -125,11 +125,12 @@
       if (perm.display !== 'granted') return;
 
       await LocalNotifications.createChannel({
-        id: 'jadwalles-alarm',
+        id: 'jadwalles-alarm-v2',
         name: 'Alarm Jadwal Les',
         description: 'Pengingat alarm jadwal les murid',
         importance: 5,
         visibility: 1,
+        sound: 'alarm.wav',
         vibration: true
       });
 
@@ -156,7 +157,8 @@
               id: hashId(s.id),
               title,
               body,
-              channelId: 'jadwalles-alarm',
+              channelId: 'jadwalles-alarm-v2',
+              sound: 'alarm.wav',
               schedule: { at: triggerAt, allowWhileIdle: true }
             });
           }
@@ -166,7 +168,8 @@
             id: hashId(s.id),
             title,
             body,
-            channelId: 'jadwalles-alarm',
+            channelId: 'jadwalles-alarm-v2',
+            sound: 'alarm.wav',
             schedule: {
               on: { weekday: shifted.weekday, hour: shifted.hour, minute: shifted.minute },
               allowWhileIdle: true
@@ -958,6 +961,16 @@
     syncSettingsUI();
     initTabs();
     if (isNativeAndroid()) {
+      const LocalNotifications = getLocalNotificationsPlugin();
+      if (LocalNotifications) {
+        LocalNotifications.addListener('localNotificationReceived', (notif) => {
+          startAlarm(notif.title || 'Waktunya Les!', notif.body || 'Sesi les dimulai.');
+        });
+        LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
+          const notif = action && action.notification ? action.notification : {};
+          startAlarm(notif.title || 'Waktunya Les!', notif.body || 'Sesi les dimulai.');
+        });
+      }
       syncNativeAlarms();
     } else {
       initServiceWorker();
@@ -1004,7 +1017,8 @@
                 id: 999999,
                 title: 'Tes Alarm JadwalLes 🔔',
                 body: 'Contoh: Les Matematika dengan Budi pukul 16:00.',
-                channelId: 'jadwalles-alarm',
+                channelId: 'jadwalles-alarm-v2',
+                sound: 'alarm.wav',
                 schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }
               }
             ]
@@ -1035,7 +1049,8 @@
               id: 999998,
               title: 'Tes Alarm Android JadwalLes 🔔',
               body: 'Alarm Android aktif dan siap berbunyi saat jadwal tiba!',
-              channelId: 'jadwalles-alarm',
+              channelId: 'jadwalles-alarm-v2',
+              sound: 'alarm.wav',
               schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }
             }
           ]
