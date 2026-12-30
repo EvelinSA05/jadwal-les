@@ -11,7 +11,8 @@
   let schedules = loadJson(STORAGE_KEYS.schedules, []);
   let settings = loadJson(STORAGE_KEYS.settings, {
     leadTimeMinutes: 15,
-    soundEnabled: true
+    soundEnabled: true,
+    ntfyTopic: ''
   });
   let notifiedMap = loadJson(STORAGE_KEYS.notified, {});
 
@@ -41,6 +42,8 @@
     testNotifBtn: document.getElementById('testNotifBtn'),
     testPushBtn: document.getElementById('testPushBtn'),
     pushStatusText: document.getElementById('pushStatusText'),
+    ntfyTopicInput: document.getElementById('ntfyTopicInput'),
+    testNtfyBtn: document.getElementById('testNtfyBtn'),
     exportAllIcsBtn: document.getElementById('exportAllIcsBtn'),
     exportJsonBtn: document.getElementById('exportJsonBtn'),
     importJsonInput: document.getElementById('importJsonInput'),
@@ -767,6 +770,7 @@
   function syncSettingsUI() {
     el.leadTimeSelect.value = String(settings.leadTimeMinutes);
     el.soundToggle.checked = Boolean(settings.soundEnabled);
+    if (el.ntfyTopicInput) el.ntfyTopicInput.value = settings.ntfyTopic || '';
   }
 
   function initTabs() {
@@ -881,6 +885,39 @@
         alert(err.message);
       }
     });
+
+    if (el.ntfyTopicInput) {
+      el.ntfyTopicInput.addEventListener('change', () => {
+        settings.ntfyTopic = el.ntfyTopicInput.value.trim();
+        saveJson(STORAGE_KEYS.settings, settings);
+        syncSettingsToServer();
+      });
+    }
+
+    if (el.testNtfyBtn) {
+      el.testNtfyBtn.addEventListener('click', async () => {
+        const topic = (el.ntfyTopicInput ? el.ntfyTopicInput.value : settings.ntfyTopic || '').trim();
+        if (!topic) {
+          alert('Masukkan nama Topic ntfy terlebih dahulu (contoh: jadwalles-evelin-2026).');
+          return;
+        }
+        settings.ntfyTopic = topic;
+        saveJson(STORAGE_KEYS.settings, settings);
+        await syncSettingsToServer();
+        try {
+          const res = await fetch('./api/test-ntfy', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ntfyTopic: topic })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Gagal mengirim ke ntfy');
+          alert(`Berhasil! Cek notifikasi di aplikasi ntfy HP Anda (topic: ${data.topic}).`);
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    }
 
     el.exportAllIcsBtn.addEventListener('click', () => {
       downloadIcs(schedules, 'semua-jadwal-les.ics');
