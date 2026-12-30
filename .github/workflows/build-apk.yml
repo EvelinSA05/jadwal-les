@@ -30,7 +30,7 @@ jobs:
 
       - name: Install Capacitor and LocalNotifications
         run: |
-          npm install --no-save @capacitor/core@^6.0.0 @capacitor/cli@^6.0.0 @capacitor/android@^6.0.0 @capacitor/local-notifications@^6.0.0
+          npm install @capacitor/core@^6.0.0 @capacitor/cli@^6.0.0 @capacitor/android@^6.0.0 @capacitor/local-notifications@^6.0.0
 
       - name: Add Android platform and configure permissions
         run: |
