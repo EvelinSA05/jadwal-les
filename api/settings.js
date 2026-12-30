@@ -13,7 +13,8 @@ module.exports = async (req, res) => {
     const store = await loadStore();
     store.settings = {
       leadTimeMinutes: Number(settings.leadTimeMinutes ?? 15),
-      soundEnabled: Boolean(settings.soundEnabled ?? true)
+      soundEnabled: Boolean(settings.soundEnabled ?? true),
+      ntfyTopic: String(settings.ntfyTopic || '').trim()
     };
     await saveStore(store);
     return res.status(200).json({ ok: true, settings: store.settings });
