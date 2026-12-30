@@ -1,4 +1,4 @@
-const { broadcastPush, loadStore, saveStore } = require('./_store');
+const { broadcastPush, loadStore, saveStore, sendNtfy } = require('./_store');
 
 function resolveTimeZone() {
   const candidate = process.env.APP_TIMEZONE || (process.env.TZ && !process.env.TZ.startsWith(':') && process.env.TZ !== 'UTC' ? process.env.TZ : 'Asia/Jakarta');
@@ -94,6 +94,20 @@ module.exports = async (_req, res) => {
               url: './'
             });
             pushed += result.sent;
+
+            const ntfyTopic = (store.settings && store.settings.ntfyTopic) || process.env.NTFY_TOPIC;
+            if (ntfyTopic) {
+              try {
+                await sendNtfy(ntfyTopic, {
+                  title,
+                  body,
+                  priority: 'urgent',
+                  tags: 'alarm_clock,books'
+                });
+              } catch (ntfyErr) {
+                console.error('ntfy error:', ntfyErr?.message || ntfyErr);
+              }
+            }
           }
         }
       }
