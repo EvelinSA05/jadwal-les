@@ -119,6 +119,20 @@
         </div>
 
         <div class="card settings-card">
+          <h3>Pengingat Ekstra ke HP (ntfy)</h3>
+          <p class="hint">
+            Install aplikasi <strong>ntfy</strong> di Play Store/App Store, lalu subscribe ke nama topic unik Anda (misal: <code>jadwalles-evelin-2026</code>) dan masukkan di sini agar HP berbunyi keras meski browser ditutup.
+          </p>
+          <div class="form-group">
+            <label for="ntfyTopicInput">Nama Topic ntfy</label>
+            <input type="text" id="ntfyTopicInput" class="input" placeholder="Contoh: jadwalles-evelin-2026" />
+          </div>
+          <div class="settings-actions">
+            <button id="testNtfyBtn" class="btn btn-primary btn-block" type="button">Simpan & Tes Kirim ntfy</button>
+          </div>
+        </div>
+
+        <div class="card settings-card">
           <h3>Sinkron ke Kalender HP (.ics)</h3>
           <p class="hint">
             Agar HP tetap berbunyi meski browser ditutup, ekspor jadwal ke Google Calendar atau Apple Calendar.
