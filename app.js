@@ -81,6 +81,109 @@
     localStorage.setItem(key, JSON.stringify(value));
   }
 
+  function isNativeAndroid() {
+    return Boolean(
+      window.Capacitor &&
+        typeof window.Capacitor.isNativePlatform === 'function' &&
+        window.Capacitor.isNativePlatform()
+    );
+  }
+
+  function getLocalNotificationsPlugin() {
+    return window.Capacitor && window.Capacitor.Plugins
+      ? window.Capacitor.Plugins.LocalNotifications
+      : null;
+  }
+
+  function computeShiftedWeeklyTime(jsDay, timeStr, leadMinutes) {
+    const [h, m] = timeStr.split(':').map(Number);
+    let totalMin = jsDay * 1440 + h * 60 + m - Number(leadMinutes || 0);
+    const weekMin = 7 * 1440;
+    totalMin = ((totalMin % weekMin) + weekMin) % weekMin;
+    const shiftedDay = Math.floor(totalMin / 1440);
+    const rem = totalMin % 1440;
+    return {
+      weekday: shiftedDay + 1, // Capacitor: 1=Sunday .. 7=Saturday
+      hour: Math.floor(rem / 60),
+      minute: rem % 60
+    };
+  }
+
+  function hashId(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i += 1) {
+      h = (h * 31 + str.charCodeAt(i)) | 0;
+    }
+    return Math.abs(h) % 2000000000 || 1;
+  }
+
+  async function syncNativeAlarms() {
+    const LocalNotifications = getLocalNotificationsPlugin();
+    if (!isNativeAndroid() || !LocalNotifications) return;
+    try {
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') return;
+
+      await LocalNotifications.createChannel({
+        id: 'jadwalles-alarm',
+        name: 'Alarm Jadwal Les',
+        description: 'Pengingat alarm jadwal les murid',
+        importance: 5,
+        visibility: 1,
+        vibration: true
+      });
+
+      const pending = await LocalNotifications.getPending();
+      if (pending && Array.isArray(pending.notifications) && pending.notifications.length > 0) {
+        await LocalNotifications.cancel({ notifications: pending.notifications });
+      }
+
+      const leadMinutes = Number(settings.leadTimeMinutes || 0);
+      const now = new Date();
+      const notifications = [];
+
+      for (const s of schedules) {
+        const leadLabel =
+          leadMinutes === 0 ? 'Waktunya les sekarang!' : `${leadMinutes} menit lagi les dimulai`;
+        const title = `Les: ${s.studentName} (${s.subject})`;
+        const body = `${leadLabel} • ${s.startTime}${s.location ? ` • ${s.location}` : ''}`;
+
+        if (s.type === 'once' && s.specificDate) {
+          const start = parseDateTime(s.specificDate, s.startTime);
+          const triggerAt = new Date(start.getTime() - leadMinutes * 60000);
+          if (triggerAt > now) {
+            notifications.push({
+              id: hashId(s.id),
+              title,
+              body,
+              channelId: 'jadwalles-alarm',
+              schedule: { at: triggerAt, allowWhileIdle: true }
+            });
+          }
+        } else {
+          const shifted = computeShiftedWeeklyTime(Number(s.dayOfWeek), s.startTime, leadMinutes);
+          notifications.push({
+            id: hashId(s.id),
+            title,
+            body,
+            channelId: 'jadwalles-alarm',
+            schedule: {
+              on: { weekday: shifted.weekday, hour: shifted.hour, minute: shifted.minute },
+              allowWhileIdle: true
+            }
+          });
+        }
+      }
+
+      if (notifications.length > 0) {
+        await LocalNotifications.schedule({ notifications });
+      }
+      setPushStatus(`Alarm Android Aktif ✓ (${notifications.length} jadwal terjadwal)`);
+    } catch (err) {
+      console.error('Native alarm sync error:', err);
+    }
+  }
+
   async function syncSchedulesToServer() {
     try {
       await fetch('./api/schedules', {
@@ -291,6 +394,21 @@
   }
 
   function updateNotifButton() {
+    if (isNativeAndroid()) {
+      const LocalNotifications = getLocalNotificationsPlugin();
+      if (LocalNotifications) {
+        LocalNotifications.checkPermissions().then((p) => {
+          if (p.display === 'granted') {
+            el.notifBtn.textContent = 'Alarm Aktif ✓';
+            el.notifBtn.className = 'btn btn-sm btn-success';
+          } else {
+            el.notifBtn.textContent = 'Aktifkan Alarm';
+            el.notifBtn.className = 'btn btn-sm btn-warning';
+          }
+        });
+      }
+      return;
+    }
     if (!('Notification' in window)) {
       el.notifBtn.textContent = 'Notif Tdk Didukung';
       el.notifBtn.disabled = true;
@@ -309,6 +427,20 @@
   }
 
   async function requestNotificationPermission() {
+    if (isNativeAndroid()) {
+      const LocalNotifications = getLocalNotificationsPlugin();
+      if (LocalNotifications) {
+        const res = await LocalNotifications.requestPermissions();
+        updateNotifButton();
+        if (res.display === 'granted') {
+          await syncNativeAlarms();
+          alert('Alarm Android aktif! Jadwal les akan langsung berbunyi tepat waktu.');
+        } else {
+          alert('Izin notifikasi ditolak. Aktifkan di Pengaturan HP -> Aplikasi -> JadwalLes.');
+        }
+      }
+      return;
+    }
     if (!('Notification' in window)) {
       alert('Browser ini tidak mendukung notifikasi web. Gunakan fitur Export Kalender (.ics) di Pengaturan.');
       return;
@@ -629,6 +761,7 @@
     }
     saveJson(STORAGE_KEYS.schedules, schedules);
     syncSchedulesToServer();
+    syncNativeAlarms();
     closeModal();
     renderAll();
   }
@@ -647,6 +780,7 @@
         schedules = schedules.filter((s) => s.id !== id);
         saveJson(STORAGE_KEYS.schedules, schedules);
         syncSchedulesToServer();
+        syncNativeAlarms();
         renderAll();
       }
     } else if (action === 'ics') {
@@ -756,6 +890,7 @@
         saveJson(STORAGE_KEYS.settings, settings);
         syncSchedulesToServer();
         syncSettingsToServer();
+        syncNativeAlarms();
         syncSettingsUI();
         renderAll();
         alert('Data jadwal berhasil dipulihkan!');
@@ -820,8 +955,12 @@
     updateNotifButton();
     syncSettingsUI();
     initTabs();
-    initServiceWorker();
-    syncFromServer();
+    if (isNativeAndroid()) {
+      syncNativeAlarms();
+    } else {
+      initServiceWorker();
+      syncFromServer();
+    }
     renderAll();
 
     // Events
@@ -843,6 +982,7 @@
       settings.leadTimeMinutes = Number(el.leadTimeSelect.value);
       saveJson(STORAGE_KEYS.settings, settings);
       syncSettingsToServer();
+      syncNativeAlarms();
     });
 
     el.soundToggle.addEventListener('change', () => {
@@ -852,7 +992,23 @@
     });
 
     el.testNotifBtn.addEventListener('click', async () => {
-      if ('Notification' in window && Notification.permission === 'default') {
+      if (isNativeAndroid()) {
+        const LocalNotifications = getLocalNotificationsPlugin();
+        if (LocalNotifications) {
+          await LocalNotifications.requestPermissions();
+          await LocalNotifications.schedule({
+            notifications: [
+              {
+                id: 999999,
+                title: 'Tes Alarm JadwalLes 🔔',
+                body: 'Contoh: Les Matematika dengan Budi pukul 16:00.',
+                channelId: 'jadwalles-alarm',
+                schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }
+              }
+            ]
+          });
+        }
+      } else if ('Notification' in window && Notification.permission === 'default') {
         await requestNotificationPermission();
       }
       showSystemNotification(
