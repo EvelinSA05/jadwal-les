@@ -108,6 +108,25 @@ async function broadcastPush(store, payloadObj) {
   return { sent, removed: expiredEndpoints.size };
 }
 
+async function sendNtfy(topic, { title, body, priority = 'high', tags = 'alarm_clock' }) {
+  const cleanTopic = String(topic || '').trim();
+  if (!cleanTopic) return { sent: false, reason: 'empty-topic' };
+  const safeTitle = String(title || 'JadwalLes').replace(/[^\x20-\x7E]/g, '').trim() || 'JadwalLes';
+  const res = await fetch(`https://ntfy.sh/${encodeURIComponent(cleanTopic)}`, {
+    method: 'POST',
+    headers: {
+      Title: safeTitle,
+      Priority: priority,
+      Tags: tags
+    },
+    body: String(body || '')
+  });
+  if (!res.ok) {
+    throw new Error(`ntfy error ${res.status}`);
+  }
+  return { sent: true, topic: cleanTopic };
+}
+
 async function readJsonBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
   const chunks = [];
@@ -122,5 +141,6 @@ module.exports = {
   saveStore,
   configureWebPush,
   broadcastPush,
+  sendNtfy,
   readJsonBody
 };
