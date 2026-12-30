@@ -429,15 +429,17 @@
   async function requestNotificationPermission() {
     if (isNativeAndroid()) {
       const LocalNotifications = getLocalNotificationsPlugin();
-      if (LocalNotifications) {
-        const res = await LocalNotifications.requestPermissions();
-        updateNotifButton();
-        if (res.display === 'granted') {
-          await syncNativeAlarms();
-          alert('Alarm Android aktif! Jadwal les akan langsung berbunyi tepat waktu.');
-        } else {
-          alert('Izin notifikasi ditolak. Aktifkan di Pengaturan HP -> Aplikasi -> JadwalLes.');
-        }
+      if (!LocalNotifications) {
+        alert('Plugin alarm Android belum termuat di APK.');
+        return;
+      }
+      const res = await LocalNotifications.requestPermissions();
+      updateNotifButton();
+      if (res.display === 'granted') {
+        await syncNativeAlarms();
+        alert('Alarm Android aktif! Jadwal les akan langsung berbunyi tepat waktu.');
+      } else {
+        alert('Izin notifikasi ditolak. Aktifkan di Pengaturan HP -> Aplikasi -> JadwalLes.');
       }
       return;
     }
@@ -1019,6 +1021,28 @@
     });
 
     el.testPushBtn.addEventListener('click', async () => {
+      if (isNativeAndroid()) {
+        const LocalNotifications = getLocalNotificationsPlugin();
+        if (!LocalNotifications) {
+          alert('Plugin alarm Android belum termuat di APK.');
+          return;
+        }
+        await LocalNotifications.requestPermissions();
+        await syncNativeAlarms();
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: 999998,
+              title: 'Tes Alarm Android JadwalLes 🔔',
+              body: 'Alarm Android aktif dan siap berbunyi saat jadwal tiba!',
+              channelId: 'jadwalles-alarm',
+              schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }
+            }
+          ]
+        });
+        alert('Tes alarm dijadwalkan (akan muncul dalam 2 detik).');
+        return;
+      }
       if ('Notification' in window && Notification.permission !== 'granted') {
         await requestNotificationPermission();
       }
